@@ -22,3 +22,8 @@ H_JEU = 5700.0                # conductance du jeu pastille-gaine rempli d'héli
                               # (valeur classique des manuels pour un combustible neuf : 5 000 à 6 000)
 K_UO2 = 3.0                   # conductivité thermique moyenne de l'UO2 [W/m/K]
                               # (k baisse de ~4 à ~2,5 W/m/K entre 500 et 1 500 °C : 3 est une moyenne)
+
+# --- Canal chaud (séance 4) ---
+F_DELTA_H = 1.55              # facteur d'élévation d'enthalpie du canal chaud [-]
+                              # = puissance du crayon le plus chargé / puissance du crayon moyen
+                              # (limite classique des spécifications techniques d'un REP 900 MWe)

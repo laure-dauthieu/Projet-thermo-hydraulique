@@ -9,7 +9,7 @@
 ![NumPy](https://img.shields.io/badge/NumPy-calcul-013243?logo=numpy&logoColor=white)
 ![Matplotlib](https://img.shields.io/badge/Matplotlib-figures-11557c)
 ![CoolProp](https://img.shields.io/badge/CoolProp-propri%C3%A9t%C3%A9s%20de%20l'eau-2c7fb8)
-![Statut](https://img.shields.io/badge/statut-en%20cours%20(s%C3%A9ance%204%2F5)-orange)
+![Statut](https://img.shields.io/badge/statut-en%20cours%20(s%C3%A9ance%205%2F5)-orange)
 
 ---
 
@@ -21,6 +21,8 @@
   - [1. Géométrie et débit du sous-canal](#1-géométrie-et-débit-du-sous-canal)
   - [2. Profil axial de puissance et de température](#2-profil-axial-de-puissance-et-de-température)
   - [3. Températures dans l'épaisseur du crayon](#3-températures-dans-lépaisseur-du-crayon)
+  - [4. Canal chaud](#4-canal-chaud)
+  - [5. Crise d'ébullition et DNBR](#5-crise-débullition-et-dnbr)
 - [Ce que les résultats racontent](#ce-que-les-résultats-racontent)
 - [Hypothèses du modèle](#hypothèses-du-modèle)
 - [Feuille de route](#feuille-de-route)
@@ -68,8 +70,7 @@ flowchart LR
 
     classDef done fill:#2e7d32,color:#fff,stroke:#1b5e20
     classDef todo fill:#eeeeee,color:#555,stroke:#999,stroke-dasharray:4 3
-    class A,B,C,D,E,F,G done
-    class H todo
+    class A,B,C,D,E,F,G,H done
 ```
 
 <sub>En vert : déjà calculé. En gris : à venir.</sub>
@@ -89,6 +90,8 @@ flowchart LR
 | Température max à l'intérieur de la gaine | **370,4 °C** à z = +0,30 m | 37 K de plus à travers seulement 0,57 mm de métal |
 | Température max à la surface de la pastille | **565,2 °C** à z = +0,08 m | Près de 200 K perdus dans un jeu d'hélium de moins de 0,1 mm : la plus grosse résistance thermique hors combustible |
 | Température max au centre de la pastille | **1 330 °C** à z = +0,03 m | 765 K de plus dans 4 mm d'UO₂, mais encore loin de la fusion (≈ 2 840 °C) |
+| Crayon le plus chargé ($F_{\Delta H}$ = 1,55) | **44,7 kW/m**, paroi à **347,1 °C**, centre à **1 894 °C** | Ébullition nucléée sur 52 % de la hauteur : la paroi se cale 2 K au-dessus de la saturation (344,8 °C) |
+| **DNBR minimal** (canal chaud, W-3) | **2,65** à z = +0,62 m | Le flux critique vaut 2,65 fois le flux réel : marge large face à la limite de 1,3 |
 
 > **Contrôle de cohérence :** le profil de température calculé retombe exactement sur **286,0 °C** en bas et **323,0 °C** en haut du cœur.
 > Le bilan d'énergie est donc juste de bout en bout.
@@ -173,6 +176,89 @@ Le gradient vaut $\dfrac{dT}{dr} = -\dfrac{q''' r}{2k}$, son intégration donne 
 
 ---
 
+### 4. Canal chaud
+
+📄 [`src/canal_chaud.py`](src/canal_chaud.py)
+
+La sûreté ne se joue pas sur le crayon moyen, mais sur **le crayon le plus chargé du cœur**.
+On le décrit avec des **facteurs de point chaud** :
+
+| Facteur | Définition | Valeur |
+|---|---|---|
+| $F_{\Delta H}$ | puissance du crayon le plus chargé / crayon moyen (effet radial) | 1,55 |
+| $F_z$ | pic axial / moyenne axiale ($\pi/2$ pour un cosinus) | 1,571 |
+| $F_q = F_{\Delta H}\, F_z$ | pic local de puissance / moyenne du cœur | 2,43 |
+
+Le crayon chaud garde la forme en cosinus, avec une puissance $F_{\Delta H}$ fois plus forte (**q'_max = 44,7 kW/m**).
+Son sous-canal a le même débit que le sous-canal moyen et n'échange rien avec ses voisins (hypothèse conservative) : l'eau y reçoit $F_{\Delta H}$ fois plus de chaleur,
+$h_{chaud}(z) = h_{entree} + F_{\Delta H}\,[h(z) - h_{entree}]$. On réapplique ensuite le calcul couche par couche de la séance 3.
+
+L'eau du canal chaud reste liquide en moyenne (titre en sortie −0,045). Mais avec Dittus-Boelter, **la paroi dépasserait la saturation de 16 K** (360,9 °C).
+Des bulles se forment alors sur la gaine et se recondensent dans l'eau plus froide : c'est l'**ébullition nucléée sous-refroidie**.
+Elle n'est pas dangereuse en soi : elle **améliore** l'échange de chaleur, et Dittus-Boelter (établi sans bulles) n'est plus valable.
+
+**Correction par Jens-Lottes.** En ébullition nucléée, l'écart entre la paroi et la saturation ne dépend que du flux et de la pression :
+
+$$
+T_{paroi} - T_{sat} = 25\, \left(q''\,[\mathrm{MW/m^2}]\right)^{0,25} \exp\left(-\frac{P\,[\mathrm{bar}]}{62}\right)
+$$
+
+Le mécanisme qui refroidit le mieux l'emporte : on garde la plus basse des deux températures (sans ébullition ou Jens-Lottes).
+À 155 bar, $\exp(-155/62) \approx 0{,}08$ : avec $q''_{max}$ = 1,50 MW/m², la paroi ne dépasse T_sat que de **2,3 K**.
+
+| Grandeur | Crayon moyen | Crayon chaud |
+|---|---|---|
+| Eau en sortie | 323,0 °C | **339,5 °C** (5,2 K sous la saturation) |
+| Paroi de la gaine (max) | 336,5 °C | **347,1 °C** à z ≈ 0 (360,9 °C sans ébullition) |
+| Zone d'ébullition nucléée | aucune | **z = −0,29 m à +1,59 m** (52 % de la hauteur) |
+| Surface de la pastille (max) | 565,2 °C | **708,7 °C** |
+| Centre de la pastille (max) | 1 329,7 °C | **1 894,3 °C** |
+
+![Canal chaud](figures/canal_chaud.png)
+
+**Lecture :** dans la zone orangée, la paroi est « collée » à la saturation, quelle que soit la température de l'eau.
+Son maximum revient donc **au milieu du cœur** (z ≈ 0), là où le flux est le plus fort, alors que sans ébullition il était à z = +0,60 m.
+Le crayon chaud reste refroidi efficacement ; la vraie question de sûreté est la **crise d'ébullition**.
+
+---
+
+### 5. Crise d'ébullition et DNBR
+
+📄 [`src/dnbr.py`](src/dnbr.py)
+
+Si le flux devient trop fort, les bulles se rejoignent en un **film de vapeur** sur la gaine : l'échange s'effondre et la gaine surchauffe brutalement.
+C'est la **crise d'ébullition** (DNB). La marge se mesure par le rapport
+
+$$
+DNBR(z) = \frac{q''_{critique}(z)}{q''(z)}
+$$
+
+qui doit rester au-dessus d'une limite de conception (**1,3** avec la corrélation W-3) pour couvrir ses incertitudes.
+
+**Flux critique : corrélation W-3 (Tong, Westinghouse).** Elle donne $q''_{critique}$ en fonction de la pression, du débit massique $G$, du titre local $x$, du diamètre hydraulique et du sous-refroidissement à l'entrée.
+Elle a été établie en unités anglo-saxonnes : `dnbr.py` convertit les données à l'entrée de la fonction, et tout le reste reste en SI.
+Pour un flux non uniforme, on divise par le **facteur de forme F de Tong** : la crise dépend aussi de la chaleur reçue en amont, avec une « mémoire » qui s'efface exponentiellement.
+
+| Paramètre | Valeur | Domaine de W-3 |
+|---|---|---|
+| Pression | 2 248 psia | 1 000 à 2 300 ✅ |
+| Débit massique $G$ | 3 674 kg/m²/s = 2,71·10⁶ lbm/h/ft² | 1 à 5·10⁶ ✅ |
+| Diamètre hydraulique | 0,464 pouce | 0,2 à 0,7 ✅ |
+| Titre $x$ (canal chaud) | −0,38 à −0,045 | −0,15 à +0,15 : ✅ seulement au-dessus de z = +0,43 m |
+
+| | DNBR min (W-3 uniforme) | DNBR min (W-3 + F) | Position |
+|---|---|---|---|
+| Canal moyen | 5,23 | 5,13 | z = +0,32 m (⚠ hors domaine : x = −0,24) |
+| **Canal chaud** | 2,77 | **2,65** | **z = +0,62 m** (x = −0,13, dans le domaine) |
+
+![DNBR](figures/dnbr.png)
+
+**Lecture :** au point le plus défavorable du canal chaud, le flux critique (3,43 MW/m²) vaut **2,65 fois** le flux réel (1,29 MW/m²) : la marge à la crise est large en fonctionnement nominal.
+Le minimum n'est **ni au milieu** (flux max) **ni en haut** (eau la plus chaude) : le flux critique baisse quand l'eau se rapproche de la saturation, et le flux réel baisse au-dessus du milieu. Le rapport des deux est minimal entre les deux.
+Le facteur F réduit le DNBR d'environ 5 % et déplace le minimum vers le haut : un profil en cosinus est plus pénalisant qu'un flux uniforme de même valeur locale.
+
+---
+
 ## Ce que les résultats racontent
 
 Le résultat le plus intéressant à ce stade n'est pas une valeur, mais **l'endroit où se trouve le point le plus chaud.**
@@ -206,6 +292,8 @@ Un modèle n'a de valeur que si l'on sait ce qu'il néglige.
 | Crayon et sous-canal **moyens** | Première étape, avant le canal chaud | Facteurs de point chaud $F_{\Delta H}$, $F_q$ (feuille de route) |
 | Sous-canal **isolé**, sans échange avec ses voisins | Simple, et conservatif pour le canal chaud | Mélange turbulent entre sous-canaux (codes COBRA, FLICA) |
 | Profil de puissance en **cosinus** symétrique | Solution théorique du cœur homogène | Profil réel aplati et déformé par les barres de commande et l'usure du combustible |
+| Ébullition nucléée par **Jens-Lottes**, avec bascule nette (minimum des deux températures) | Corrélation simple et classique pour l'eau sous pression | Transition progressive (Bergles-Rohsenow pour le début d'ébullition, Chen pour la superposition) |
+| Flux critique par **W-3** avec facteur F de Tong, sans correction de grilles | Corrélation de référence historique des REP Westinghouse | Corrélations plus récentes (WRB-1, FC-2000…), effet des grilles de mélange ; le bas du canal est hors domaine (x < −0,15) mais la marge y est très grande |
 | Corrélation de **Dittus-Boelter** | Classique en convection forcée turbulente, $Re > 10^4$ | Établie pour des tubes ronds ; corrections existantes pour les faisceaux de crayons (Weisman) |
 | **Pression constante** (pas de pertes de charge) | $\Delta P_{cœur}$ ≈ 1-2 bar, négligeable devant 155 bar | Effet très faible sur les propriétés de l'eau |
 | Conductivité de la gaine **constante** | Varie peu entre 330 et 370 °C | Corrélation $k(T)$ du Zircaloy |
@@ -225,10 +313,11 @@ Un modèle n'a de valeur que si l'on sait ce qu'il néglige.
   - [x] conduction dans la gaine
   - [x] jeu pastille-gaine rempli d'hélium
   - [x] conduction dans la pastille d'UO₂ avec source de chaleur interne → **température au centre**
-- [ ] **Séance 4** : canal chaud et sûreté
-  - [ ] facteurs de point chaud ($F_{\Delta H}$, $F_q$)
-  - [ ] vérification de l'absence d'ébullition sur le canal le plus chargé
-  - [ ] flux critique et **DNBR minimal** (marge à la crise d'ébullition)
+- [x] **Séance 4** : canal chaud et sûreté
+  - [x] facteurs de point chaud ($F_{\Delta H}$, $F_q$) et températures du crayon chaud
+  - [x] détection de l'ébullition sur le canal le plus chargé (la paroi dépasse $T_{sat}$)
+  - [x] température de paroi en ébullition nucléée (Jens-Lottes)
+  - [x] flux critique (W-3 + facteur F de Tong) et **DNBR minimal** (marge à la crise d'ébullition)
 - [ ] **Séance 5** : synthèse, figures finales, documentation
 - [ ] **Pour aller plus loin** : couplage à une cinétique ponctuelle pour simuler des transitoires, comparaison avec un calcul CFD (code_saturne)
 
@@ -249,6 +338,8 @@ cd src
 python geometrie.py      # séance 1 : débits, Reynolds, coefficient d'échange
 python profil_axial.py   # séance 2 : profils q'(z) et T_eau(z), enregistre figures/profil_axial.png
 python radial.py         # séance 3 : températures jusqu'au centre de la pastille, enregistre figures/profil_radial.png
+python canal_chaud.py    # séance 4 : crayon le plus chargé et ébullition, enregistre figures/canal_chaud.png
+python dnbr.py           # séance 4 : flux critique W-3 et DNBR, enregistre figures/dnbr.png
 ```
 
 Exemple de sortie de `radial.py` :
@@ -276,10 +367,14 @@ T_centre max   = 1329.7 °C à z = 0.03 m
 │   ├── parametres.py     # toutes les données d'entrée du REP 900 MWe, en unités SI
 │   ├── geometrie.py      # sous-canal, débits, Reynolds, Dittus-Boelter
 │   ├── profil_axial.py   # q'(z) en cosinus, T_eau(z) par bilan d'enthalpie
-│   └── radial.py         # températures de paroi, de gaine, de la pastille et du centre
+│   ├── radial.py         # températures de paroi, de gaine, de la pastille et du centre
+│   ├── canal_chaud.py    # facteurs de point chaud, crayon le plus chargé, ébullition
+│   └── dnbr.py           # flux critique (W-3) et DNBR
 ├── figures/
 │   ├── profil_axial.png
-│   └── profil_radial.png
+│   ├── profil_radial.png
+│   ├── canal_chaud.png
+│   └── dnbr.png
 ├── requirements.txt      # bibliothèques à installer (numpy, matplotlib, CoolProp)
 └── README.md
 ```
