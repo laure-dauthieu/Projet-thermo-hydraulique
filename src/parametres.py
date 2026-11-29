@@ -20,3 +20,5 @@ PAS = 12.6e-3                 # pas du réseau carré [m]
 K_GAINE = 16.0                # conductivité thermique du Zircaloy [W/m/K] (ordre de grandeur vers 350 °C)
 H_JEU = 5700.0                # conductance du jeu pastille-gaine rempli d'hélium [W/m²/K]
                               # (valeur classique des manuels pour un combustible neuf : 5 000 à 6 000)
+K_UO2 = 3.0                   # conductivité thermique moyenne de l'UO2 [W/m/K]
+                              # (k baisse de ~4 à ~2,5 W/m/K entre 500 et 1 500 °C : 3 est une moyenne)

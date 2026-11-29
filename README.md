@@ -9,7 +9,7 @@
 ![NumPy](https://img.shields.io/badge/NumPy-calcul-013243?logo=numpy&logoColor=white)
 ![Matplotlib](https://img.shields.io/badge/Matplotlib-figures-11557c)
 ![CoolProp](https://img.shields.io/badge/CoolProp-propri%C3%A9t%C3%A9s%20de%20l'eau-2c7fb8)
-![Statut](https://img.shields.io/badge/statut-en%20cours%20(s%C3%A9ance%203%2F5)-orange)
+![Statut](https://img.shields.io/badge/statut-en%20cours%20(s%C3%A9ance%204%2F5)-orange)
 
 ---
 
@@ -68,8 +68,8 @@ flowchart LR
 
     classDef done fill:#2e7d32,color:#fff,stroke:#1b5e20
     classDef todo fill:#eeeeee,color:#555,stroke:#999,stroke-dasharray:4 3
-    class A,B,C,D,E,F done
-    class G,H todo
+    class A,B,C,D,E,F,G done
+    class H todo
 ```
 
 <sub>En vert : déjà calculé. En gris : à venir.</sub>
@@ -88,6 +88,7 @@ flowchart LR
 | Température max de la paroi de la gaine | **336,5 °C** à z = +0,67 m | Sous la saturation (344,8 °C) : pas d'ébullition sur le crayon moyen |
 | Température max à l'intérieur de la gaine | **370,4 °C** à z = +0,30 m | 37 K de plus à travers seulement 0,57 mm de métal |
 | Température max à la surface de la pastille | **565,2 °C** à z = +0,08 m | Près de 200 K perdus dans un jeu d'hélium de moins de 0,1 mm : la plus grosse résistance thermique hors combustible |
+| Température max au centre de la pastille | **1 330 °C** à z = +0,03 m | 765 K de plus dans 4 mm d'UO₂, mais encore loin de la fusion (≈ 2 840 °C) |
 
 > **Contrôle de cohérence :** le profil de température calculé retombe exactement sur **286,0 °C** en bas et **323,0 °C** en haut du cœur.
 > Le bilan d'énergie est donc juste de bout en bout.
@@ -144,13 +145,13 @@ $$
 
 ### 3. Températures dans l'épaisseur du crayon
 
-📄 [`src/radial.py`](src/radial.py) · *en cours*
+📄 [`src/radial.py`](src/radial.py)
 
 À chaque cote $z$, on ajoute l'écart de température nécessaire pour faire traverser la puissance $q'(z)$ à chaque couche :
 
 ```
 T_eau ──(+ΔT convection)──► T_paroi ──(+ΔT gaine)──► T_gaine_int ──(+ΔT jeu)──► T_surface_UO₂ ──(+ΔT pastille)──► T_centre
-                ✅                          ✅                            ✅                            à venir
+                ✅                          ✅                            ✅                            ✅
 ```
 
 | Étape | Modèle | Résultat (maximum) |
@@ -158,9 +159,17 @@ T_eau ──(+ΔT convection)──► T_paroi ──(+ΔT gaine)──► T_gai
 | Convection eau → gaine | Loi de Newton $\Delta T = \dfrac{q'}{h_{conv}\, \pi D}$, avec $h_{conv}(z)$ recalculé en chaque point à partir des propriétés locales de l'eau | $h_{conv}$ de 36 à 39 kW/m²/K · $\Delta T$ = 26 K · **T_paroi = 336,5 °C** |
 | Conduction dans la gaine | Cylindre creux : $\Delta T = \dfrac{q'}{2\pi k}\ln\dfrac{r_{ext}}{r_{int}}$ ($k$ = 16 W/m/K) | $\Delta T$ = 36,7 K · **T_gaine_int = 370,4 °C** |
 | Jeu pastille-gaine (hélium, 85 µm à froid) | Conductance globale : $\Delta T = \dfrac{q'}{h_{jeu}\, \pi D_{pastille}}$ ($h_{jeu}$ = 5 700 W/m²/K) | $\Delta T$ = 196,6 K · **T_surface_pastille = 565,2 °C** |
+| Conduction dans la pastille (source de chaleur interne) | Cylindre plein avec source uniforme : $\Delta T = \dfrac{q'}{4\pi k_{UO_2}}$ ($k$ = 3 W/m/K) | $\Delta T$ = 764,9 K · **T_centre = 1 329,7 °C** |
 
 **D'où vient le logarithme ?** Dans un cylindre, la même puissance traverse des surfaces de plus en plus grandes ($2\pi r$ par mètre) quand le rayon augmente.
 Le gradient de température est donc plus fort côté intérieur, et l'intégration de $1/r$ fait apparaître un $\ln$.
+
+**Et pourquoi pas de logarithme dans la pastille ?** Ici, la chaleur **naît** dans le volume : à travers le cylindre de rayon $r$ ne passe que la chaleur produite à l'intérieur, proportionnelle à $r^2$.
+Le gradient vaut $\dfrac{dT}{dr} = -\dfrac{q''' r}{2k}$, son intégration donne un profil **parabolique**, et l'écart centre-surface $q'/(4\pi k)$ ne dépend même pas du diamètre de la pastille.
+
+![Températures du crayon moyen le long du cœur](figures/profil_radial.png)
+
+**Lecture :** chaque courbe est une couche du crayon, de l'eau (à gauche) au centre de la pastille (à droite). Les points marquent le maximum de chaque couche : ils descendent vers le milieu du cœur.
 
 ---
 
@@ -181,7 +190,7 @@ car les écarts proportionnels à $q'$ prennent de plus en plus de poids face à
 | Paroi de la gaine | z = +0,67 m |
 | Face intérieure de la gaine | z = +0,30 m |
 | Surface de la pastille | z = +0,08 m |
-| Centre de la pastille | attendu très proche de z = 0 |
+| Centre de la pastille | z = +0,03 m |
 
 C'est exactement pourquoi l'analyse de sûreté ne peut pas se contenter de regarder « le haut » ou « le milieu » du cœur :
 chaque critère (température du combustible, marge à l'ébullition) a son propre point critique.
@@ -201,6 +210,7 @@ Un modèle n'a de valeur que si l'on sait ce qu'il néglige.
 | **Pression constante** (pas de pertes de charge) | $\Delta P_{cœur}$ ≈ 1-2 bar, négligeable devant 155 bar | Effet très faible sur les propriétés de l'eau |
 | Conductivité de la gaine **constante** | Varie peu entre 330 et 370 °C | Corrélation $k(T)$ du Zircaloy |
 | Conductance du jeu **constante** (5 700 W/m²/K) | Valeur classique pour un combustible neuf | Le jeu se referme avec l'irradiation (gonflement de la pastille, fluage de la gaine) et les gaz de fission dégradent l'hélium : modèles de type Ross-Stoute |
+| Conductivité de l'UO₂ **constante** (3 W/m/K) | Valeur moyenne entre la surface (≈ 4 W/m/K) et le centre (≈ 2,5 W/m/K) | Corrélation $k(T)$ et intégrale de conductivité $\int k\,dT = q'/4\pi$ ; dégradation de $k$ avec le taux de combustion |
 | **Pas de conduction axiale** dans le crayon | Crayon très élancé (3,66 m pour 9,5 mm) : gradients radiaux ≫ axiaux | — |
 | **Régime permanent** | Fonctionnement nominal | Simulation de transitoires (feuille de route) |
 
@@ -210,11 +220,11 @@ Un modèle n'a de valeur que si l'on sait ce qu'il néglige.
 
 - [x] **Séance 1** : géométrie du sous-canal, débit par bilan d'énergie, Reynolds, coefficient d'échange
 - [x] **Séance 2** : profil axial de puissance en cosinus et échauffement de l'eau, figure
-- [ ] **Séance 3** : températures radiales jusqu'au centre du combustible
+- [x] **Séance 3** : températures radiales jusqu'au centre du combustible
   - [x] convection eau → paroi de la gaine
   - [x] conduction dans la gaine
   - [x] jeu pastille-gaine rempli d'hélium
-  - [ ] conduction dans la pastille d'UO₂ avec source de chaleur interne → **température au centre**
+  - [x] conduction dans la pastille d'UO₂ avec source de chaleur interne → **température au centre**
 - [ ] **Séance 4** : canal chaud et sûreté
   - [ ] facteurs de point chaud ($F_{\Delta H}$, $F_q$)
   - [ ] vérification de l'absence d'ébullition sur le canal le plus chargé
@@ -238,7 +248,7 @@ Les scripts s'importent les uns les autres : ils se lancent **depuis le dossier 
 cd src
 python geometrie.py      # séance 1 : débits, Reynolds, coefficient d'échange
 python profil_axial.py   # séance 2 : profils q'(z) et T_eau(z), enregistre figures/profil_axial.png
-python radial.py         # séance 3 : températures de paroi, de gaine et de surface de pastille
+python radial.py         # séance 3 : températures jusqu'au centre de la pastille, enregistre figures/profil_radial.png
 ```
 
 Exemple de sortie de `radial.py` :
@@ -252,6 +262,8 @@ T_gaine_int max = 370.4 °C à z = 0.30 m
 e_jeu (à froid) = 85 µm
 ΔT_jeu max     = 196.6 K
 T_pastille_surf max = 565.2 °C à z = 0.08 m
+ΔT_UO2 max     = 764.9 K
+T_centre max   = 1329.7 °C à z = 0.03 m
 ```
 
 ---
@@ -264,9 +276,10 @@ T_pastille_surf max = 565.2 °C à z = 0.08 m
 │   ├── parametres.py     # toutes les données d'entrée du REP 900 MWe, en unités SI
 │   ├── geometrie.py      # sous-canal, débits, Reynolds, Dittus-Boelter
 │   ├── profil_axial.py   # q'(z) en cosinus, T_eau(z) par bilan d'enthalpie
-│   └── radial.py         # températures de paroi, de gaine et de surface de pastille
+│   └── radial.py         # températures de paroi, de gaine, de la pastille et du centre
 ├── figures/
-│   └── profil_axial.png
+│   ├── profil_axial.png
+│   └── profil_radial.png
 ├── requirements.txt      # bibliothèques à installer (numpy, matplotlib, CoolProp)
 └── README.md
 ```
