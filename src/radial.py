@@ -22,9 +22,11 @@ r_pastille = D_PASTILLE_UO2 / 2
 e_jeu = r_int_gaine - r_pastille              # largeur du jeu à froid [m]
 
 
-def temperatures_crayon(q, h):
+def temperatures_crayon(q, h, m_sc=m_sc, h_jeu=H_JEU, k_uo2=K_UO2):
     """Calcule toutes les températures du crayon, couche par couche, à partir de
     la puissance linéique q(z) [W/m] et de l'enthalpie de l'eau h(z) [J/kg].
+    m_sc, h_jeu et k_uo2 valent par défaut les valeurs nominales (on les change
+    pour les études de sensibilité de la séance 5).
     Renvoie un dictionnaire de tableaux (températures en K)."""
 
     # Température de l'eau à partir de son enthalpie (CoolProp)
@@ -69,7 +71,7 @@ def temperatures_crayon(q, h):
     # + rayonnement + contacts pastille-gaine), comme une « convection » à travers un film.
     # La chaleur traverse la surface de la pastille (π D_pastille par mètre) :
     #   ΔT_jeu = q' / (h_jeu π D_pastille)
-    dT_jeu = q / (H_JEU * np.pi * D_PASTILLE_UO2)   # [K]
+    dT_jeu = q / (h_jeu * np.pi * D_PASTILLE_UO2)   # [K]
     T_pastille_surf = T_gaine_int + dT_jeu    # surface de la pastille d'UO2 [K]
 
     # --- Étape 4 : conduction dans la pastille d'UO2 (cylindre plein avec source) ---
@@ -79,7 +81,7 @@ def temperatures_crayon(q, h):
     # sort par sa surface (−k 2π r dT/dr)  ->  dT/dr = −q''' r / (2k).
     # On intègre du centre (r = 0) à la surface (r = r_p) :
     #   ΔT = q''' r_p² / (4k) = q' / (4π k)      (indépendant du diamètre de la pastille !)
-    dT_UO2 = q / (4 * np.pi * K_UO2)          # [K]
+    dT_UO2 = q / (4 * np.pi * k_uo2)          # [K]
     T_centre = T_pastille_surf + dT_UO2       # centre de la pastille [K]
 
     return {

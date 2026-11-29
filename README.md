@@ -9,7 +9,7 @@
 ![NumPy](https://img.shields.io/badge/NumPy-calcul-013243?logo=numpy&logoColor=white)
 ![Matplotlib](https://img.shields.io/badge/Matplotlib-figures-11557c)
 ![CoolProp](https://img.shields.io/badge/CoolProp-propri%C3%A9t%C3%A9s%20de%20l'eau-2c7fb8)
-![Statut](https://img.shields.io/badge/statut-en%20cours%20(s%C3%A9ance%205%2F5)-orange)
+![Statut](https://img.shields.io/badge/statut-termin%C3%A9-2e7d32)
 
 ---
 
@@ -23,6 +23,7 @@
   - [3. Températures dans l'épaisseur du crayon](#3-températures-dans-lépaisseur-du-crayon)
   - [4. Canal chaud](#4-canal-chaud)
   - [5. Crise d'ébullition et DNBR](#5-crise-débullition-et-dnbr)
+  - [6. Études de sensibilité](#6-études-de-sensibilité)
 - [Ce que les résultats racontent](#ce-que-les-résultats-racontent)
 - [Hypothèses du modèle](#hypothèses-du-modèle)
 - [Feuille de route](#feuille-de-route)
@@ -259,6 +260,35 @@ Le facteur F réduit le DNBR d'environ 5 % et déplace le minimum vers le haut :
 
 ---
 
+### 6. Études de sensibilité
+
+📄 [`src/sensibilite.py`](src/sensibilite.py)
+
+Un résultat isolé ne dit pas **à quoi** la sûreté est sensible. On refait donc toute la chaîne du canal chaud en changeant **un seul paramètre à la fois** autour du point nominal.
+Le débit est imposé par les pompes primaires : on le garde fixe (sauf quand c'est lui qu'on fait varier), et c'est la température de sortie qui s'ajuste.
+
+![Sensibilité](figures/sensibilite.png)
+
+| Cas (canal chaud) | T eau sortie | T centre max | DNBR min |
+|---|---|---|---|
+| **Nominal** | **339,5 °C** | **1 894 °C** | **2,65** |
+| Puissance −10 % / +10 % | 335,2 / 343,5 °C | 1 740 / 2 049 °C | 3,18 / **2,21** |
+| Débit −10 % / +10 % | 343,9 / 335,7 °C | 1 894 / 1 894 °C | **2,32** / 2,97 |
+| T entrée 281 / 291 °C | 336,2 / 342,8 °C | 1 894 / 1 894 °C | 2,90 / **2,40** |
+| $F_{\Delta H}$ 1,45 / 1,65 | 336,8 / 342,1 °C | 1 794 / 1 994 °C | 2,98 / **2,36** |
+| Conductance du jeu ÷2 / ×1,5 | inchangée | **2 199** / 1 793 °C | inchangé |
+| $k_{UO_2}$ 2,5 / 3,5 W/m/K | inchangée | **2 131** / 1 725 °C | inchangé |
+
+**Ce que la figure montre :**
+
+- **Les deux marges ne dépendent pas des mêmes paramètres.** Le DNBR dépend de l'**eau** (puissance, débit, température d'entrée, $F_{\Delta H}$). La température du combustible dépend surtout du **crayon** (jeu, conductivité de l'UO₂, puissance).
+- **Le débit et la température d'entrée ne changent pas la température du combustible.** Dans la zone qui bout, la paroi est calée à T_sat + 2 K (Jens-Lottes), quelle que soit l'eau. Toute la chaîne radiale part donc de la même paroi.
+- **Le paramètre le plus pénalisant pour le DNBR est la puissance** (+10 % → −0,44). C'est pourquoi les transitoires de surpuissance et de perte de débit sont les scénarios de dimensionnement vis-à-vis de la crise d'ébullition.
+- **Le paramètre le plus pénalisant pour le combustible est le jeu pastille-gaine** (conductance ÷2 → +305 K), devant la conductivité de l'UO₂ : c'est ce qui justifie les modèles fins de jeu dans les codes combustible.
+- Même dans le pire cas étudié, le DNBR reste à **2,21**, loin de la limite de 1,3. Les cas les plus favorables (x légèrement < −0,15 au minimum) sont un peu hors du domaine de W-3 : leur DNBR est extrapolé.
+
+---
+
 ## Ce que les résultats racontent
 
 Le résultat le plus intéressant à ce stade n'est pas une valeur, mais **l'endroit où se trouve le point le plus chaud.**
@@ -277,6 +307,7 @@ car les écarts proportionnels à $q'$ prennent de plus en plus de poids face à
 | Face intérieure de la gaine | z = +0,30 m |
 | Surface de la pastille | z = +0,08 m |
 | Centre de la pastille | z = +0,03 m |
+| **DNBR minimal** (canal chaud) | z = +0,62 m |
 
 C'est exactement pourquoi l'analyse de sûreté ne peut pas se contenter de regarder « le haut » ou « le milieu » du cœur :
 chaque critère (température du combustible, marge à l'ébullition) a son propre point critique.
@@ -318,7 +349,7 @@ Un modèle n'a de valeur que si l'on sait ce qu'il néglige.
   - [x] détection de l'ébullition sur le canal le plus chargé (la paroi dépasse $T_{sat}$)
   - [x] température de paroi en ébullition nucléée (Jens-Lottes)
   - [x] flux critique (W-3 + facteur F de Tong) et **DNBR minimal** (marge à la crise d'ébullition)
-- [ ] **Séance 5** : synthèse, figures finales, documentation
+- [x] **Séance 5** : synthèse, études de sensibilité, figures finales, documentation
 - [ ] **Pour aller plus loin** : couplage à une cinétique ponctuelle pour simuler des transitoires, comparaison avec un calcul CFD (code_saturne)
 
 ---
@@ -340,6 +371,7 @@ python profil_axial.py   # séance 2 : profils q'(z) et T_eau(z), enregistre fig
 python radial.py         # séance 3 : températures jusqu'au centre de la pastille, enregistre figures/profil_radial.png
 python canal_chaud.py    # séance 4 : crayon le plus chargé et ébullition, enregistre figures/canal_chaud.png
 python dnbr.py           # séance 4 : flux critique W-3 et DNBR, enregistre figures/dnbr.png
+python sensibilite.py    # séance 5 : études de sensibilité, enregistre figures/sensibilite.png
 ```
 
 Exemple de sortie de `radial.py` :
@@ -369,12 +401,14 @@ T_centre max   = 1329.7 °C à z = 0.03 m
 │   ├── profil_axial.py   # q'(z) en cosinus, T_eau(z) par bilan d'enthalpie
 │   ├── radial.py         # températures de paroi, de gaine, de la pastille et du centre
 │   ├── canal_chaud.py    # facteurs de point chaud, crayon le plus chargé, ébullition
-│   └── dnbr.py           # flux critique (W-3) et DNBR
+│   ├── dnbr.py           # flux critique (W-3) et DNBR
+│   └── sensibilite.py    # études de sensibilité (un paramètre à la fois)
 ├── figures/
 │   ├── profil_axial.png
 │   ├── profil_radial.png
 │   ├── canal_chaud.png
-│   └── dnbr.png
+│   ├── dnbr.png
+│   └── sensibilite.png
 ├── requirements.txt      # bibliothèques à installer (numpy, matplotlib, CoolProp)
 └── README.md
 ```

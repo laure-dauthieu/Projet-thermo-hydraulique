@@ -73,11 +73,12 @@ def facteur_forme_tong(flux, x, G, z):
     return F
 
 
-def dnbr(q_lin, h_eau):
-    """DNBR le long d'un crayon de puissance linéique q_lin(z) [W/m], eau d'enthalpie h_eau(z)."""
+def dnbr(q_lin, h_eau, G=G, h_in=h_entree):
+    """DNBR le long d'un crayon de puissance linéique q_lin(z) [W/m], eau d'enthalpie h_eau(z).
+    G et h_in valent par défaut les valeurs nominales (changées en séance 5)."""
     flux = q_lin / (np.pi * D_GAINE)                      # flux à la paroi [W/m²]
     x = (h_eau - h_l_sat) / (h_v_sat - h_l_sat)           # titre thermodynamique [-]
-    chf_u = w3_uniforme(x, G, P_PRIMAIRE, D_h, h_entree)  # flux critique, flux uniforme
+    chf_u = w3_uniforme(x, G, P_PRIMAIRE, D_h, h_in)      # flux critique, flux uniforme
     F = facteur_forme_tong(flux, x, G, z)
     chf = chf_u / F                                       # flux critique, flux en cosinus
     return {"flux": flux, "x": x, "chf_u": chf_u, "F": F, "chf": chf,
