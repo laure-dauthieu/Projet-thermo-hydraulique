@@ -21,6 +21,7 @@
   - [1. Géométrie et débit du sous-canal](#1-géométrie-et-débit-du-sous-canal)
   - [2. Profil axial de puissance et de température](#2-profil-axial-de-puissance-et-de-température)
   - [3. Températures dans l'épaisseur du crayon](#3-températures-dans-lépaisseur-du-crayon)
+  - [3 bis. Conductivité de l'UO₂ variable avec la température](#3-bis-conductivité-de-luo₂-variable-avec-la-température)
   - [4. Canal chaud](#4-canal-chaud)
   - [5. Crise d'ébullition et DNBR](#5-crise-débullition-et-dnbr)
   - [6. Études de sensibilité](#6-études-de-sensibilité)
@@ -90,8 +91,8 @@ flowchart LR
 | Température max de la paroi de la gaine | **336,5 °C** à z = +0,67 m | Sous la saturation (344,8 °C) : pas d'ébullition sur le crayon moyen |
 | Température max à l'intérieur de la gaine | **370,4 °C** à z = +0,30 m | 37 K de plus à travers seulement 0,57 mm de métal |
 | Température max à la surface de la pastille | **565,2 °C** à z = +0,08 m | Près de 200 K perdus dans un jeu d'hélium de moins de 0,1 mm : la plus grosse résistance thermique hors combustible |
-| Température max au centre de la pastille | **1 330 °C** à z = +0,03 m | 765 K de plus dans 4 mm d'UO₂, mais encore loin de la fusion (≈ 2 840 °C) |
-| Crayon le plus chargé ($F_{\Delta H}$ = 1,55) | **44,7 kW/m**, paroi à **347,1 °C**, centre à **1 894 °C** | Ébullition nucléée sur 52 % de la hauteur : la paroi se cale 2 K au-dessus de la saturation (344,8 °C) |
+| Température max au centre de la pastille | **1 335 °C** à z = +0,03 m | 770 K de plus dans 4 mm d'UO₂ (conductivité $k(T)$ variable), mais encore loin de la fusion (≈ 2 840 °C) |
+| Crayon le plus chargé ($F_{\Delta H}$ = 1,55) | **44,7 kW/m**, paroi à **347,1 °C**, centre à **2 182 °C** | Ébullition nucléée sur 52 % de la hauteur : la paroi se cale 2 K au-dessus de la saturation (344,8 °C) |
 | **DNBR minimal** (canal chaud, W-3) | **2,65** à z = +0,62 m | Le flux critique vaut 2,65 fois le flux réel : marge large face à la limite de 1,3 |
 
 > **Contrôle de cohérence :** le profil de température calculé retombe exactement sur **286,0 °C** en bas et **323,0 °C** en haut du cœur.
@@ -163,7 +164,7 @@ T_eau ──(+ΔT convection)──► T_paroi ──(+ΔT gaine)──► T_gai
 | Convection eau → gaine | Loi de Newton $\Delta T = \dfrac{q'}{h_{conv}\, \pi D}$, avec $h_{conv}(z)$ recalculé en chaque point à partir des propriétés locales de l'eau | $h_{conv}$ de 36 à 39 kW/m²/K · $\Delta T$ = 26 K · **T_paroi = 336,5 °C** |
 | Conduction dans la gaine | Cylindre creux : $\Delta T = \dfrac{q'}{2\pi k}\ln\dfrac{r_{ext}}{r_{int}}$ ($k$ = 16 W/m/K) | $\Delta T$ = 36,7 K · **T_gaine_int = 370,4 °C** |
 | Jeu pastille-gaine (hélium, 85 µm à froid) | Conductance globale : $\Delta T = \dfrac{q'}{h_{jeu}\, \pi D_{pastille}}$ ($h_{jeu}$ = 5 700 W/m²/K) | $\Delta T$ = 196,6 K · **T_surface_pastille = 565,2 °C** |
-| Conduction dans la pastille (source de chaleur interne) | Cylindre plein avec source uniforme : $\Delta T = \dfrac{q'}{4\pi k_{UO_2}}$ ($k$ = 3 W/m/K) | $\Delta T$ = 764,9 K · **T_centre = 1 329,7 °C** |
+| Conduction dans la pastille (source de chaleur interne) | Cylindre plein avec source uniforme : $\Delta T = \dfrac{q'}{4\pi k_{UO_2}}$ ($k$ = 3 W/m/K), puis $k(T)$ variable (voir 3 bis) | $k$ constant : $\Delta T$ = 764,9 K · T_centre = 1 329,7 °C <br> $k(T)$ : $\Delta T$ = 770,3 K · **T_centre = 1 335,2 °C** |
 
 **D'où vient le logarithme ?** Dans un cylindre, la même puissance traverse des surfaces de plus en plus grandes ($2\pi r$ par mètre) quand le rayon augmente.
 Le gradient de température est donc plus fort côté intérieur, et l'intégration de $1/r$ fait apparaître un $\ln$.
@@ -174,6 +175,42 @@ Le gradient vaut $\dfrac{dT}{dr} = -\dfrac{q''' r}{2k}$, son intégration donne 
 ![Températures du crayon moyen le long du cœur](figures/profil_radial.png)
 
 **Lecture :** chaque courbe est une couche du crayon, de l'eau (à gauche) au centre de la pastille (à droite). Les points marquent le maximum de chaque couche : ils descendent vers le milieu du cœur.
+
+---
+
+### 3 bis. Conductivité de l'UO₂ variable avec la température
+
+📄 [`src/uo2.py`](src/uo2.py)
+
+Prendre $k_{UO_2}$ = 3 W/m/K constant est commode, mais faux : la conductivité de l'UO₂ **baisse fortement quand la température monte**
+(≈ 4,3 W/m/K vers 500 °C, ≈ 2,1 W/m/K vers 1 700 °C). Le centre de la pastille, la zone la plus chaude, est donc aussi celle qui conduit le moins bien.
+On utilise la corrélation de **Fink (2000)**, recommandée par l'AIEA pour l'UO₂ à 95 % de la densité théorique ($t = T/1000$, $T$ en K) :
+
+$$
+k(T) = \underbrace{\frac{100}{7{,}5408 + 17{,}692\,t + 3{,}6142\,t^2}}_{\text{phonons}} + \underbrace{\frac{6400}{t^{5/2}}\exp\left(-\frac{16{,}35}{t}\right)}_{\text{électrons}}
+$$
+
+**Intégrale de conductivité.** Le bilan sur un cylindre de rayon $r$ reste $-k(T)\,2\pi r\,\dfrac{dT}{dr} = q''' \pi r^2$, mais on ne peut plus sortir $k$ de l'intégrale.
+On regroupe $k\,dT$ d'un côté et $r\,dr$ de l'autre :
+
+$$
+\int_{T_{surf}}^{T_{centre}} k(T)\,dT = \frac{q'}{4\pi}
+$$
+
+C'est la même relation qu'avant ($k$ constant donne $k\,\Delta T = q'/4\pi$). On calcule une fois pour toutes la primitive $F(T) = \int k\,dT$ (méthode des trapèzes),
+puis $T_{centre} = F^{-1}\big(F(T_{surf}) + q'/4\pi\big)$ par interpolation. Contrôle : $\int k\,dT$ de 0 °C à la fusion vaut **90 W/cm**, l'ordre de grandeur classique de la littérature.
+
+| Crayon (cote la plus chaude) | T surface pastille | T centre, $k$ = 3 | T centre, $k(T)$ | Écart | $k$ moyen équivalent |
+|---|---|---|---|---|---|
+| Moyen (28,8 kW/m) | 565 °C | 1 330 °C | **1 335 °C** | +6 K | 2,98 W/m/K |
+| Chaud (44,7 kW/m) | 709 °C | 1 894 °C | **2 182 °C** | **+288 K** | 2,41 W/m/K |
+
+![Conductivité de l'UO₂ et profil radial dans la pastille](figures/conductivite_uo2.png)
+
+**Lecture :** pour le crayon moyen, la valeur de 3 W/m/K tombait par chance sur la bonne moyenne entre 565 et 1 335 °C : les deux modèles coïncident.
+Pour le crayon chaud, la pastille monte dans la zone où $k$ ≈ 2 W/m/K : $k$ constant **sous-estimait la température centrale de près de 300 K**, donc dans le sens non conservatif.
+Le profil n'est plus une parabole : il est plus plat près de la surface (où $k$ est grand) et plus pentu vers le centre.
+À température de surface inchangée, le centre du crayon chaud fondrait vers **66 kW/m**, soit environ 1,5 fois sa puissance nominale.
 
 ---
 
@@ -213,7 +250,7 @@ Le mécanisme qui refroidit le mieux l'emporte : on garde la plus basse des deux
 | Paroi de la gaine (max) | 336,5 °C | **347,1 °C** à z ≈ 0 (360,9 °C sans ébullition) |
 | Zone d'ébullition nucléée | aucune | **z = −0,29 m à +1,59 m** (52 % de la hauteur) |
 | Surface de la pastille (max) | 565,2 °C | **708,7 °C** |
-| Centre de la pastille (max) | 1 329,7 °C | **1 894,3 °C** |
+| Centre de la pastille (max), $k(T)$ | 1 335,2 °C | **2 182,5 °C** (1 894 °C avec $k$ = 3 W/m/K constant) |
 
 ![Canal chaud](figures/canal_chaud.png)
 
@@ -271,20 +308,21 @@ Le débit est imposé par les pompes primaires : on le garde fixe (sauf quand c'
 
 | Cas (canal chaud) | T eau sortie | T centre max | DNBR min |
 |---|---|---|---|
-| **Nominal** | **339,5 °C** | **1 894 °C** | **2,65** |
-| Puissance −10 % / +10 % | 335,2 / 343,5 °C | 1 740 / 2 049 °C | 3,18 / **2,21** |
-| Débit −10 % / +10 % | 343,9 / 335,7 °C | 1 894 / 1 894 °C | **2,32** / 2,97 |
-| T entrée 281 / 291 °C | 336,2 / 342,8 °C | 1 894 / 1 894 °C | 2,90 / **2,40** |
-| $F_{\Delta H}$ 1,45 / 1,65 | 336,8 / 342,1 °C | 1 794 / 1 994 °C | 2,98 / **2,36** |
-| Conductance du jeu ÷2 / ×1,5 | inchangée | **2 199** / 1 793 °C | inchangé |
-| $k_{UO_2}$ 2,5 / 3,5 W/m/K | inchangée | **2 131** / 1 725 °C | inchangé |
+| **Nominal** | **339,5 °C** | **2 182 °C** | **2,65** |
+| Puissance −10 % / +10 % | 335,2 / 343,5 °C | 1 958 / 2 389 °C | 3,18 / **2,21** |
+| Débit −10 % / +10 % | 343,9 / 335,7 °C | 2 182 / 2 182 °C | **2,32** / 2,97 |
+| T entrée 281 / 291 °C | 336,2 / 342,8 °C | 2 182 / 2 182 °C | 2,90 / **2,40** |
+| $F_{\Delta H}$ 1,45 / 1,65 | 336,8 / 342,1 °C | 2 040 / 2 318 °C | 2,98 / **2,36** |
+| Conductance du jeu ÷2 / ×1,5 | inchangée | **2 573** / 2 011 °C | inchangé |
+| Conductivité $k_{UO_2}(T)$ −15 % / +15 % | inchangée | **2 448** / 1 969 °C | inchangé |
 
 **Ce que la figure montre :**
 
 - **Les deux marges ne dépendent pas des mêmes paramètres.** Le DNBR dépend de l'**eau** (puissance, débit, température d'entrée, $F_{\Delta H}$). La température du combustible dépend surtout du **crayon** (jeu, conductivité de l'UO₂, puissance).
 - **Le débit et la température d'entrée ne changent pas la température du combustible.** Dans la zone qui bout, la paroi est calée à T_sat + 2 K (Jens-Lottes), quelle que soit l'eau. Toute la chaîne radiale part donc de la même paroi.
 - **Le paramètre le plus pénalisant pour le DNBR est la puissance** (+10 % → −0,44). C'est pourquoi les transitoires de surpuissance et de perte de débit sont les scénarios de dimensionnement vis-à-vis de la crise d'ébullition.
-- **Le paramètre le plus pénalisant pour le combustible est le jeu pastille-gaine** (conductance ÷2 → +305 K), devant la conductivité de l'UO₂ : c'est ce qui justifie les modèles fins de jeu dans les codes combustible.
+- **Le paramètre le plus pénalisant pour le combustible est le jeu pastille-gaine** (conductance ÷2 → +391 K), devant la conductivité de l'UO₂ (−15 % → +265 K) : c'est ce qui justifie les modèles fins de jeu dans les codes combustible.
+  Le cas « jeu ÷2 » amène le centre à **2 573 °C**, à moins de 300 K de la fusion : avec $k(T)$, la marge combustible du crayon chaud est bien plus faible qu'avec $k$ constant.
 - Même dans le pire cas étudié, le DNBR reste à **2,21**, loin de la limite de 1,3. Les cas les plus favorables (x légèrement < −0,15 au minimum) sont un peu hors du domaine de W-3 : leur DNBR est extrapolé.
 
 ---
@@ -329,7 +367,7 @@ Un modèle n'a de valeur que si l'on sait ce qu'il néglige.
 | **Pression constante** (pas de pertes de charge) | $\Delta P_{cœur}$ ≈ 1-2 bar, négligeable devant 155 bar | Effet très faible sur les propriétés de l'eau |
 | Conductivité de la gaine **constante** | Varie peu entre 330 et 370 °C | Corrélation $k(T)$ du Zircaloy |
 | Conductance du jeu **constante** (5 700 W/m²/K) | Valeur classique pour un combustible neuf | Le jeu se referme avec l'irradiation (gonflement de la pastille, fluage de la gaine) et les gaz de fission dégradent l'hélium : modèles de type Ross-Stoute |
-| Conductivité de l'UO₂ **constante** (3 W/m/K) | Valeur moyenne entre la surface (≈ 4 W/m/K) et le centre (≈ 2,5 W/m/K) | Corrélation $k(T)$ et intégrale de conductivité $\int k\,dT = q'/4\pi$ ; dégradation de $k$ avec le taux de combustion |
+| Conductivité de l'UO₂ par la corrélation de **Fink** (combustible neuf, 95 % de la densité théorique) | ✅ $k(T)$ et intégrale de conductivité $\int k\,dT = q'/4\pi$ (remplace $k$ = 3 W/m/K constant) | Dégradation de $k$ avec le taux de combustion (produits de fission, porosité) et restructuration de la pastille à haute température |
 | **Pas de conduction axiale** dans le crayon | Crayon très élancé (3,66 m pour 9,5 mm) : gradients radiaux ≫ axiaux | — |
 | **Régime permanent** | Fonctionnement nominal | Simulation de transitoires (feuille de route) |
 
@@ -350,7 +388,10 @@ Un modèle n'a de valeur que si l'on sait ce qu'il néglige.
   - [x] température de paroi en ébullition nucléée (Jens-Lottes)
   - [x] flux critique (W-3 + facteur F de Tong) et **DNBR minimal** (marge à la crise d'ébullition)
 - [x] **Séance 5** : synthèse, études de sensibilité, figures finales, documentation
-- [ ] **Pour aller plus loin** : couplage à une cinétique ponctuelle pour simuler des transitoires, comparaison avec un calcul CFD (code_saturne)
+- [ ] **Pour aller plus loin**
+  - [x] conductivité de l'UO₂ variable $k(T)$ et intégrale de conductivité
+  - [ ] couplage à une cinétique ponctuelle pour simuler des transitoires
+  - [ ] comparaison avec un calcul CFD (code_saturne)
 
 ---
 
@@ -372,21 +413,18 @@ python radial.py         # séance 3 : températures jusqu'au centre de la pasti
 python canal_chaud.py    # séance 4 : crayon le plus chargé et ébullition, enregistre figures/canal_chaud.png
 python dnbr.py           # séance 4 : flux critique W-3 et DNBR, enregistre figures/dnbr.png
 python sensibilite.py    # séance 5 : études de sensibilité, enregistre figures/sensibilite.png
+python uo2.py            # k_UO2(T) et intégrale de conductivité, enregistre figures/conductivite_uo2.png
 ```
 
 Exemple de sortie de `radial.py` :
 
 ```
-h_conv min/max = 36.0 / 39.0 kW/m²/K
-ΔT_conv max    = 26.0 K
-T_paroi max    = 336.5 °C à z = 0.67 m
-ΔT_gaine max   = 36.7 K
-T_gaine_int max = 370.4 °C à z = 0.30 m
 e_jeu (à froid) = 85 µm
-ΔT_jeu max     = 196.6 K
-T_pastille_surf max = 565.2 °C à z = 0.08 m
-ΔT_UO2 max     = 764.9 K
-T_centre max   = 1329.7 °C à z = 0.03 m
+h_conv min/max = 36.0 / 39.0 kW/m²/K
+ΔT max =   26.0 K  ->  T paroi de la gaine      max =   336.5 °C à z = +0.67 m
+ΔT max =   36.7 K  ->  T face int. de la gaine  max =   370.4 °C à z = +0.30 m
+ΔT max =  196.6 K  ->  T surface de la pastille max =   565.2 °C à z = +0.08 m
+ΔT max =  770.3 K  ->  T centre de la pastille  max =  1335.2 °C à z = +0.03 m
 ```
 
 ---
@@ -400,6 +438,7 @@ T_centre max   = 1329.7 °C à z = 0.03 m
 │   ├── geometrie.py      # sous-canal, débits, Reynolds, Dittus-Boelter
 │   ├── profil_axial.py   # q'(z) en cosinus, T_eau(z) par bilan d'enthalpie
 │   ├── radial.py         # températures de paroi, de gaine, de la pastille et du centre
+│   ├── uo2.py            # conductivité k(T) de l'UO2 et intégrale de conductivité
 │   ├── canal_chaud.py    # facteurs de point chaud, crayon le plus chargé, ébullition
 │   ├── dnbr.py           # flux critique (W-3) et DNBR
 │   └── sensibilite.py    # études de sensibilité (un paramètre à la fois)
@@ -408,7 +447,8 @@ T_centre max   = 1329.7 °C à z = 0.03 m
 │   ├── profil_radial.png
 │   ├── canal_chaud.png
 │   ├── dnbr.png
-│   └── sensibilite.png
+│   ├── sensibilite.png
+│   └── conductivite_uo2.png
 ├── requirements.txt      # bibliothèques à installer (numpy, matplotlib, CoolProp)
 └── README.md
 ```

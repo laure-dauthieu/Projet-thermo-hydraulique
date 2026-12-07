@@ -16,16 +16,17 @@ import numpy as np
 import matplotlib.pyplot as plt
 from CoolProp.CoolProp import PropsSI
 
-from parametres import P_TH, P_PRIMAIRE, T_ENTREE, H_ACTIVE, F_DELTA_H, H_JEU, K_UO2
+from parametres import P_TH, P_PRIMAIRE, T_ENTREE, H_ACTIVE, F_DELTA_H, H_JEU
 from geometrie import A, m_sc, q_lin
 from profil_axial import z
 from radial import temperatures_crayon
 from dnbr import dnbr, interieur
 
 
-def scenario(P_th=P_TH, debit=1.0, T_in=T_ENTREE, F_dh=F_DELTA_H, h_jeu=H_JEU, k_uo2=K_UO2):
+def scenario(P_th=P_TH, debit=1.0, T_in=T_ENTREE, F_dh=F_DELTA_H, h_jeu=H_JEU, facteur_k=1.0):
     """Refait toute la chaîne de calcul du canal chaud pour un jeu de paramètres.
     debit : débit relatif au débit nominal (1.0 = nominal).
+    facteur_k : multiplie toute la courbe k(T) de l'UO2 (1.0 = corrélation nominale).
     Renvoie les grandeurs de sûreté du canal chaud."""
     H = H_ACTIVE
     m = m_sc * debit                                         # débit du sous-canal [kg/s]
@@ -38,7 +39,7 @@ def scenario(P_th=P_TH, debit=1.0, T_in=T_ENTREE, F_dh=F_DELTA_H, h_jeu=H_JEU, k
     q_c = F_dh * q
     h_c = h_in + F_dh * (h - h_in)
 
-    temp = temperatures_crayon(q_c, h_c, m_sc=m, h_jeu=h_jeu, k_uo2=k_uo2)
+    temp = temperatures_crayon(q_c, h_c, m_sc=m, h_jeu=h_jeu, facteur_k=facteur_k)
     d = dnbr(q_c, h_c, G=m / A, h_in=h_in)
 
     dn = d["dnbr"][interieur]
@@ -60,7 +61,7 @@ ETUDES = [
     ("T entrée ±5 K",             "281 °C",  "291 °C",  lambda s: {"T_in": T_ENTREE + s * 5}),
     ("F_ΔH 1,45 / 1,65",          "1,45",    "1,65",    lambda s: {"F_dh": F_DELTA_H + s * 0.10}),
     ("Conductance du jeu ÷2 / ×1,5", "÷2",   "×1,5",    lambda s: {"h_jeu": H_JEU * (0.5 if s < 0 else 1.5)}),
-    ("k_UO2 2,5 / 3,5 W/m/K",     "2,5",     "3,5",     lambda s: {"k_uo2": K_UO2 + s * 0.5}),
+    ("Conductivité k_UO2(T) ±15 %", "−15 %",  "+15 %",   lambda s: {"facteur_k": 1 + s * 0.15}),
 ]
 
 nominal = scenario()

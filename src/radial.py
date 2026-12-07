@@ -11,9 +11,10 @@ from CoolProp.CoolProp import PropsSI
 
 from pathlib import Path
 
-from parametres import P_PRIMAIRE, D_GAINE, E_GAINE, K_GAINE, D_PASTILLE_UO2, H_JEU, K_UO2
+from parametres import P_PRIMAIRE, D_GAINE, E_GAINE, K_GAINE, D_PASTILLE_UO2, H_JEU
 from geometrie import A, D_h, m_sc
 from profil_axial import z, q, h
+from uo2 import T_centre_kT
 
 # Rayons utiles [m]
 r_ext_gaine = D_GAINE / 2
@@ -22,11 +23,15 @@ r_pastille = D_PASTILLE_UO2 / 2
 e_jeu = r_int_gaine - r_pastille              # largeur du jeu à froid [m]
 
 
-def temperatures_crayon(q, h, m_sc=m_sc, h_jeu=H_JEU, k_uo2=K_UO2):
+def temperatures_crayon(q, h, m_sc=m_sc, h_jeu=H_JEU, k_uo2=None, facteur_k=1.0):
     """Calcule toutes les températures du crayon, couche par couche, à partir de
     la puissance linéique q(z) [W/m] et de l'enthalpie de l'eau h(z) [J/kg].
-    m_sc, h_jeu et k_uo2 valent par défaut les valeurs nominales (on les change
+    m_sc et h_jeu valent par défaut les valeurs nominales (on les change
     pour les études de sensibilité de la séance 5).
+    Conductivité de l'UO2 :
+      - k_uo2 = None (défaut) : k(T) variable, intégrale de conductivité (uo2.py),
+        éventuellement multipliée par facteur_k ;
+      - k_uo2 = nombre : k constant (modèle de la séance 3, pour comparer).
     Renvoie un dictionnaire de tableaux (températures en K)."""
 
     # Température de l'eau à partir de son enthalpie (CoolProp)
@@ -81,8 +86,14 @@ def temperatures_crayon(q, h, m_sc=m_sc, h_jeu=H_JEU, k_uo2=K_UO2):
     # sort par sa surface (−k 2π r dT/dr)  ->  dT/dr = −q''' r / (2k).
     # On intègre du centre (r = 0) à la surface (r = r_p) :
     #   ΔT = q''' r_p² / (4k) = q' / (4π k)      (indépendant du diamètre de la pastille !)
-    dT_UO2 = q / (4 * np.pi * k_uo2)          # [K]
-    T_centre = T_pastille_surf + dT_UO2       # centre de la pastille [K]
+    if k_uo2 is not None:
+        dT_UO2 = q / (4 * np.pi * k_uo2)      # k constant [K]
+        T_centre = T_pastille_surf + dT_UO2   # centre de la pastille [K]
+    else:
+        # k dépend de T : on ne peut plus sortir k de l'intégrale. Le même bilan donne
+        #   ∫ k(T) dT (de T_surf à T_centre) = q' / (4π)    (intégrale de conductivité, uo2.py)
+        T_centre = T_centre_kT(T_pastille_surf, q, facteur_k)   # [K]
+        dT_UO2 = T_centre - T_pastille_surf
 
     return {
         "T": T, "h_conv": h_conv, "T_sat": T_sat, "flux": flux,
